@@ -23,16 +23,17 @@ import com.illusivesoulworks.bedspreads.common.BedspreadsRegistry;
 import net.fabricmc.api.ClientModInitializer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 import net.minecraft.client.renderer.special.SpecialModelRenderers;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 public class BedspreadsFabricClientMod implements ClientModInitializer {
 
   @Override
   public void onInitializeClient() {
-    SpecialModelRenderers.ID_MAPPER.put(
-        ResourceLocation.fromNamespaceAndPath(BedspreadsConstants.MOD_ID, "decorated_bed"),
+    net.minecraft.core.Registry.register(net.minecraft.client.core.registries.BuiltInClientRegistries.SPECIAL_MODEL_RENDERER_TYPE,
+        Identifier.fromNamespaceAndPath(BedspreadsConstants.MOD_ID, "decorated_bed"),
         DecoratedBedSpecialRenderer.Unbaked.MAP_CODEC);
-    BlockEntityRenderers.register(BedspreadsRegistry.DECORATED_BED_BLOCK_ENTITY.get(),
-                                  DecoratedBedRenderer::new);
+    net.minecraft.core.Registry.register(net.minecraft.client.core.registries.BuiltInClientRegistries.BLOCK_ENTITY_RENDERER,
+        Identifier.fromNamespaceAndPath(BedspreadsConstants.MOD_ID, "decorated_bed"),
+        (net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider<com.illusivesoulworks.bedspreads.common.DecoratedBedBlockEntity, DecoratedBedRenderer.State>) DecoratedBedRenderer::new);
   }
 }

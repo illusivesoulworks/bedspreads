@@ -19,10 +19,8 @@ package com.illusivesoulworks.bedspreads.common.recipe;
 
 import com.illusivesoulworks.bedspreads.common.DecoratedBedItem;
 import javax.annotation.Nonnull;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
@@ -31,10 +29,9 @@ import net.minecraft.world.level.Level;
 public class RemovePatternRecipe extends CustomRecipe {
 
   public static final RecipeSerializer<RemovePatternRecipe> CRAFTING_REMOVE_PATTERN =
-      new CustomRecipe.Serializer<>(RemovePatternRecipe::new);
+      new RecipeSerializer<>(com.mojang.serialization.MapCodec.unit(new RemovePatternRecipe()), net.minecraft.network.codec.StreamCodec.unit(new RemovePatternRecipe()));
 
-  public RemovePatternRecipe(CraftingBookCategory category) {
-    super(category);
+  public RemovePatternRecipe() {
   }
 
   @Override
@@ -58,8 +55,7 @@ public class RemovePatternRecipe extends CustomRecipe {
 
   @Nonnull
   @Override
-  public ItemStack assemble(@Nonnull CraftingInput inv,
-                            @Nonnull HolderLookup.Provider provider) {
+  public ItemStack assemble(@Nonnull CraftingInput inv) {
     ItemStack itemstack = ItemStack.EMPTY;
 
     for (int i = 0; i < inv.size(); ++i) {

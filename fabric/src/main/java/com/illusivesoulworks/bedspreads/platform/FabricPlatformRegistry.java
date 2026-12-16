@@ -34,7 +34,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.ai.village.poi.PoiType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -80,10 +80,10 @@ public class FabricPlatformRegistry implements IPlatformRegistry {
     @SuppressWarnings({"unchecked"})
     private Provider(String modId, ResourceKey<? extends Registry<T>> key) {
       this.modId = modId;
-      final Registry<?> reg = BuiltInRegistries.REGISTRY.getValue(key.location());
+      final Registry<?> reg = BuiltInRegistries.REGISTRY.getValue(key.identifier());
 
       if (reg == null) {
-        throw new RuntimeException("Registry with name " + key.location() + " was not found!");
+        throw new RuntimeException("Registry with name " + key.identifier() + " was not found!");
       }
       registry = (Registry<T>) reg;
     }
@@ -96,7 +96,7 @@ public class FabricPlatformRegistry implements IPlatformRegistry {
     @Override
     @SuppressWarnings("unchecked")
     public <I extends T> RegistryObject<I> register(String name, Supplier<? extends I> supplier) {
-      final ResourceLocation rl = ResourceLocation.fromNamespaceAndPath(modId, name);
+      final Identifier rl = Identifier.fromNamespaceAndPath(modId, name);
       final I obj = Registry.register(registry, rl, supplier.get());
       final RegistryObject<I> ro = new RegistryObject<I>() {
         final ResourceKey<I> key =
@@ -108,7 +108,7 @@ public class FabricPlatformRegistry implements IPlatformRegistry {
         }
 
         @Override
-        public ResourceLocation getId() {
+        public Identifier getId() {
           return rl;
         }
 

@@ -1,54 +1,34 @@
 package com.illusivesoulworks.bedspreads.client;
 
-import com.illusivesoulworks.bedspreads.common.BedspreadsData;
-import com.illusivesoulworks.bedspreads.common.BedspreadsRegistry;
+import com.illusivesoulworks.bedspreads.common.*;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.serialization.MapCodec;
-import javax.annotation.Nonnull;
-import net.minecraft.client.model.geom.EntityModelSet;
-import net.minecraft.client.renderer.MultiBufferSource;
+import java.util.function.Consumer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.special.SpecialModelRenderer;
-import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.Nullable;
+import org.joml.Vector3fc;
+import org.joml.Vector3f;
 
 public class DecoratedBedSpecialRenderer implements SpecialModelRenderer<BedspreadsData> {
-
-  private final DecoratedBedRenderer bedRenderer;
-
-  public DecoratedBedSpecialRenderer(DecoratedBedRenderer bedRenderer) {
-    this.bedRenderer = bedRenderer;
+  private final DecoratedBedRenderer renderer;
+  public DecoratedBedSpecialRenderer(DecoratedBedRenderer renderer) { this.renderer = renderer; }
+  @Override public void submit(BedspreadsData data, PoseStack poses, SubmitNodeCollector collector,
+      int light, int overlay, boolean foil, int outline) {
+    renderer.renderInHand(data, poses, collector, light, overlay, outline);
   }
-
-  @Override
-  public void render(BedspreadsData data, @Nonnull ItemDisplayContext itemDisplayContext,
-                     @Nonnull PoseStack poseStack, @Nonnull MultiBufferSource bufferSource,
-                     int light, int overlay, boolean flag) {
-    this.bedRenderer.renderInHand(data, poseStack, bufferSource, light, overlay);
-  }
-
-  @Nullable
-  @Override
-  public BedspreadsData extractArgument(@Nonnull ItemStack stack) {
+  @Override public BedspreadsData extractArgument(ItemStack stack) {
     return stack.getOrDefault(BedspreadsRegistry.BEDSPREADS_DATA.get(), BedspreadsData.EMPTY);
   }
-
-  public record Unbaked() implements SpecialModelRenderer.Unbaked {
-
-    public static final DecoratedBedSpecialRenderer.Unbaked INSTANCE =
-        new DecoratedBedSpecialRenderer.Unbaked();
-    public static final MapCodec<DecoratedBedSpecialRenderer.Unbaked>
-        MAP_CODEC = MapCodec.unit(INSTANCE);
-
-    @Nonnull
-    @Override
-    public MapCodec<DecoratedBedSpecialRenderer.Unbaked> type() {
-      return MAP_CODEC;
-    }
-
-    @Override
-    public SpecialModelRenderer<?> bake(@Nonnull EntityModelSet modelSet) {
-      return new DecoratedBedSpecialRenderer(new DecoratedBedRenderer(modelSet));
+  @Override public void getExtents(Consumer<Vector3fc> output) {
+    output.accept(new Vector3f(0, 0, -1));
+    output.accept(new Vector3f(1, 0.5625F, 1));
+  }
+  public record Unbaked() implements SpecialModelRenderer.Unbaked<BedspreadsData> {
+    public static final MapCodec<Unbaked> MAP_CODEC = MapCodec.unit(new Unbaked());
+    @Override public MapCodec<Unbaked> type() { return MAP_CODEC; }
+    @Override public SpecialModelRenderer<BedspreadsData> bake(SpecialModelRenderer.BakingContext context) {
+      return new DecoratedBedSpecialRenderer(new DecoratedBedRenderer(context.sprites()));
     }
   }
 }

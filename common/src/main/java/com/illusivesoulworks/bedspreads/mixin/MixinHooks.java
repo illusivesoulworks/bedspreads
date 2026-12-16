@@ -46,7 +46,7 @@ public class MixinHooks {
 
   public static boolean containsDecoratedBed(PoiType poiType, BlockState state) {
     initBlockStates();
-    PoiType type = BuiltInRegistries.POINT_OF_INTEREST_TYPE.getValue(PoiTypes.HOME);
+    PoiType type = PoiTypes.HOME.value();
 
     if (type != null && poiType == type) {
       return DECORATED_BED_STATES.contains(state);
@@ -57,7 +57,7 @@ public class MixinHooks {
   public static Optional<Holder<PoiType>> containsDecoratedBed(BlockState state) {
     initBlockStates();
     Holder<PoiType> poiType =
-        BuiltInRegistries.POINT_OF_INTEREST_TYPE.get(PoiTypes.HOME).orElse(null);
+        PoiTypes.HOME;
 
     if (poiType != null && DECORATED_BED_STATES.contains(state)) {
       return Optional.of(poiType);

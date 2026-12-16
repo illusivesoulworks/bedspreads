@@ -24,6 +24,11 @@ used and will leave the original bed used in the crafting grid.
 
 ## Developing
 
+This branch builds Fabric for Minecraft 26.4 with Java 25. Run `./gradlew build` to create the mod jar in `build/libs/`.
+Run `./gradlew runGameTest runClientGameTest` for the server and client tests.
+The common and Fabric sources compile together. Forge and NeoForge sources remain in the tree but are not built.
+The release workflow uses `./gradlew build publishFabric` to publish the Fabric jar and sources to CurseForge and Modrinth.
+
 **Help! I'm getting Mixin crashes when I try to launch in development on Forge!**
 
 Bedspreads uses Mixins to implement its core features. This may cause issues when depending on

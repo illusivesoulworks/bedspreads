@@ -19,7 +19,7 @@ package com.illusivesoulworks.bedspreads.common;
 
 import javax.annotation.Nonnull;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -34,14 +34,14 @@ public class DecoratedBedBlockEntity extends BlockEntity {
   private ItemStack bed = ItemStack.EMPTY;
   private ItemStack banner = ItemStack.EMPTY;
   private DyeColor bannerColor = DyeColor.WHITE;
-  private BannerPatternLayers patterns;
+  private BannerPatternLayers patterns = BannerPatternLayers.EMPTY;
 
   public DecoratedBedBlockEntity(BlockPos pos, BlockState state) {
     super(BedspreadsRegistry.DECORATED_BED_BLOCK_ENTITY.get(), pos, state);
   }
 
   public void loadFromItemStack(ItemStack stack) {
-    this.patterns = null;
+    this.patterns = BannerPatternLayers.EMPTY;
     BedspreadsData data = stack.get(BedspreadsRegistry.BEDSPREADS_DATA.get());
 
     if (data != null) {
@@ -53,31 +53,21 @@ public class DecoratedBedBlockEntity extends BlockEntity {
       }
     }
     this.patterns = banner.getOrDefault(DataComponents.BANNER_PATTERNS, BannerPatternLayers.EMPTY);
+    this.setChanged();
   }
 
   @Override
-  protected void saveAdditional(@Nonnull CompoundTag tag, @Nonnull HolderLookup.Provider provider) {
-
-    if (!this.bed.isEmpty()) {
-      tag.put("BedStack", this.bed.save(provider, new CompoundTag()));
-    }
-
-    if (!this.banner.isEmpty()) {
-      tag.put("BannerStack", this.banner.save(provider, new CompoundTag()));
-    }
+  protected void saveAdditional(net.minecraft.world.level.storage.ValueOutput output) {
+    super.saveAdditional(output);
+    if (!this.bed.isEmpty()) output.store("BedStack", ItemStack.CODEC, this.bed);
+    if (!this.banner.isEmpty()) output.store("BannerStack", ItemStack.CODEC, this.banner);
   }
-
   @Override
-  public void loadAdditional(@Nonnull CompoundTag compound,
-                             @Nonnull HolderLookup.Provider provider) {
-    this.bed =
-        ItemStack.parse(provider, compound.getCompoundOrEmpty("BedStack")).orElse(ItemStack.EMPTY);
-    this.banner = ItemStack.parse(provider, compound.getCompoundOrEmpty("BannerStack"))
-        .orElse(ItemStack.EMPTY);
-
-    if (!this.banner.isEmpty()) {
-      this.bannerColor = DecoratedBedItem.getBannerColor(this.banner);
-    }
+  protected void loadAdditional(net.minecraft.world.level.storage.ValueInput input) {
+    super.loadAdditional(input);
+    this.bed = input.read("BedStack", ItemStack.CODEC).orElse(ItemStack.EMPTY);
+    this.banner = input.read("BannerStack", ItemStack.CODEC).orElse(ItemStack.EMPTY);
+    this.bannerColor = DecoratedBedItem.getBannerColor(this.banner);
     this.patterns = banner.getOrDefault(DataComponents.BANNER_PATTERNS, BannerPatternLayers.EMPTY);
   }
 
@@ -88,10 +78,8 @@ public class DecoratedBedBlockEntity extends BlockEntity {
 
   @Nonnull
   @Override
-  public CompoundTag getUpdateTag(@Nonnull HolderLookup.Provider provider) {
-    CompoundTag tag = new CompoundTag();
-    this.saveAdditional(tag, provider);
-    return tag;
+  public CompoundTag getUpdateTag(@Nonnull HolderGetter.Provider provider) {
+    return this.saveWithoutMetadata(provider);
   }
 
   public BannerPatternLayers getPatternList() {

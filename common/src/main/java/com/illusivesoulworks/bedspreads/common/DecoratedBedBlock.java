@@ -24,7 +24,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -35,21 +35,26 @@ import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.material.MapColor;
 
-public class DecoratedBedBlock extends BedBlock {
+public class DecoratedBedBlock extends BedBlock implements net.minecraft.world.level.block.EntityBlock {
 
   public DecoratedBedBlock() {
     super(DyeColor.WHITE,
-          Block.Properties.of().mapColor(MapColor.WOOL).ignitedByLava().sound(SoundType.WOOD)
+          Block.Properties.of().mapColor(MapColor.WOOL).ignitedByLava().sound(BlockSoundSets.WOOD)
               .strength(0.2F).setId(ResourceKey.create(Registries.BLOCK,
-                                                       ResourceLocation.fromNamespaceAndPath(
+                                                       Identifier.fromNamespaceAndPath(
                                                            BedspreadsConstants.MOD_ID,
                                                            "decorated_bed"))));
+  }
+
+  @Override
+  protected net.minecraft.world.level.block.RenderShape getRenderShape(BlockState state) {
+    return net.minecraft.world.level.block.RenderShape.INVISIBLE;
   }
 
   private static Direction getDirectionToOther(BedPart part, Direction facing) {
@@ -86,7 +91,7 @@ public class DecoratedBedBlock extends BedBlock {
       worldIn.setBlock(blockpos, Blocks.AIR.defaultBlockState(), 35);
       worldIn.levelEvent(player, 2001, blockpos, Block.getId(iblockstate));
 
-      if (!worldIn.isClientSide && !player.isCreative()) {
+      if (!worldIn.isClientSide() && !player.isCreative()) {
 
         if (flag) {
 
