@@ -23,22 +23,21 @@ import javax.annotation.Nonnull;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.BannerItem;
-import net.minecraft.world.item.BedItem;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.TooltipDisplay;
-import net.minecraft.world.level.block.AbstractBannerBlock;
 
-public class DecoratedBedItem extends BedItem {
+public class DecoratedBedItem extends BlockItem {
 
   public DecoratedBedItem() {
     super(BedspreadsRegistry.DECORATED_BED_BLOCK.get(), new Item.Properties().stacksTo(1).setId(
         ResourceKey.create(Registries.ITEM,
-                           ResourceLocation.fromNamespaceAndPath(BedspreadsConstants.MOD_ID,
+                           Identifier.fromNamespaceAndPath(BedspreadsConstants.MOD_ID,
                                                                  "decorated_bed"))));
   }
 
@@ -70,7 +69,7 @@ public class DecoratedBedItem extends BedItem {
   public static DyeColor getBannerColor(ItemStack stack) {
 
     if (!stack.isEmpty() && stack.getItem() instanceof BannerItem) {
-      return ((AbstractBannerBlock) ((BannerItem) stack.getItem()).getBlock()).getColor();
+      return ((BannerItem) stack.getItem()).getColor();
     }
     return DyeColor.WHITE;
   }

@@ -19,6 +19,17 @@ import net.minecraft.world.item.component.TooltipProvider;
 
 public record BedspreadsData(ItemStack bed, ItemStack banner) implements TooltipProvider {
 
+  @Override
+  public boolean equals(Object other) {
+    return other instanceof BedspreadsData data && ItemStack.matches(this.bed, data.bed)
+        && ItemStack.matches(this.banner, data.banner);
+  }
+
+  @Override
+  public int hashCode() {
+    return 31 * ItemStack.hashItemAndComponents(this.bed) + ItemStack.hashItemAndComponents(this.banner);
+  }
+
   public static final BedspreadsData EMPTY = new BedspreadsData(ItemStack.EMPTY, ItemStack.EMPTY);
 
   public static final Codec<BedspreadsData> CODEC = RecordCodecBuilder

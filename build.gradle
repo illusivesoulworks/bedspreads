@@ -1,170 +1,79 @@
-import javax.net.ssl.HttpsURLConnection
-import java.nio.charset.StandardCharsets
-
+import net.darkhax.curseforgegradle.TaskPublishCurseForge
 plugins {
-    // Required for NeoGradle
-    id "org.jetbrains.gradle.plugin.idea-ext" version "1.1.7"
+    id 'net.fabricmc.fabric-loom' version '1.19-SNAPSHOT'
+    id 'maven-publish'
+    id 'com.modrinth.minotaur' version '2.9.0'
+    id 'net.darkhax.curseforgegradle' version '1.1.26'
 }
-
-def publishDiscord() {
-    try {
-        def cfLinks = new StringJoiner('\\n')
-
-        if (project(':neoforge').hasProperty('curse_link')) {
-            cfLinks.add("[NeoForge](${project(':neoforge').findProperty('curse_link')})")
-        }
-
-        if (project(':fabric').hasProperty('curse_link')) {
-            cfLinks.add("[Fabric](${project(':fabric').findProperty('curse_link')})")
-        }
-
-        if (project(':forge').hasProperty('curse_link')) {
-            cfLinks.add("[Forge](${project(':forge').findProperty('curse_link')})")
-        }
-
-        def modrinthLinks = new StringJoiner('\\n')
-
-        if (project(':neoforge').hasProperty('curse_link')) {
-            modrinthLinks.add("[NeoForge](${project(':neoforge').findProperty('modrinth_link')})")
-        }
-
-        if (project(':fabric').hasProperty('modrinth_link')) {
-            modrinthLinks.add("[Fabric](${project(':fabric').findProperty('modrinth_link')})")
-        }
-
-        if (project(':forge').hasProperty('modrinth_link')) {
-            modrinthLinks.add("[Forge](${project(':forge').findProperty('modrinth_link')})")
-        }
-        println(cfLinks)
-        println(modrinthLinks)
-        def changelog = file("CHANGELOG_LATEST.md").getText()
-        changelog = changelog.substring(changelog.indexOf("##"))
-        changelog = changelog.replaceAll("\n", "\\\\n")
-
-        if (changelog.length() >= 1024) {
-            changelog = changelog.substring(0, 924)
-            changelog = changelog + "...[(See more)](${changelog_link})"
-        }
-        println(changelog)
-        int color = 65392
-
-        if (release_type == "beta") {
-            color = 16763904
-        } else if (release_type == "alpha") {
-            color = 16724273
-        }
-        final String message = """
-            {
-              "embeds": [
-                {
-                  "title": "${mod_name} ${version}",
-                  "color": ${color},
-                  "fields": [
-                    {
-                      "name": "Minecraft Versions",
-                      "value": "${release_versions.replaceAll(",", ", ")}"
-                    },
-                    {
-                      "name": "CurseForge",
-                      "value": "${cfLinks}",
-                      "inline": true
-                    },
-                    {
-                      "name": "Modrinth",
-                      "value": "${modrinthLinks}",
-                      "inline": true
-                    },
-                    {
-                      "name": "Changelog",
-                      "value": "${changelog}"
-                    }
-                  ],
-                  "thumbnail": {
-                    "url": "${discord_thumbnail}"
-                  }
-                }
-              ]
-            }
-            """
-        println(message)
-        final URL url = URI.create("${System.getenv('DISCORD_WEBHOOK')}").toURL()
-        final HttpsURLConnection connection = (HttpsURLConnection) url.openConnection()
-        connection.addRequestProperty("Content-Type", "application/json; charset=UTF-8")
-        connection.addRequestProperty("User-Agent", "${mod_name} Gradle Upload")
-        connection.setDoOutput(true)
-        connection.setRequestMethod("POST")
-        connection.connect()
-
-        try (OutputStream out = connection.getOutputStream()) {
-            out.write(message.getBytes(StandardCharsets.UTF_8))
-        }
-        connection.getInputStream().close()
-        connection.disconnect()
-    } catch (IOException e) {
-        e.printStackTrace()
-    }
+base { archivesName = 'bedspreads-fabric' }
+sourceSets.main {
+    java.srcDirs = ['common/src/main/java', 'fabric/src/main/java']
+    resources.srcDirs = ['common/src/main/resources', 'fabric/src/main/resources']
 }
-
-def ordered(String... dependencyPaths) {
-    def dependencies = dependencyPaths.collect { tasks.getByPath(it) }
-    for (int i = 0; i < dependencies.size() - 1; i++) {
-        dependencies[i + 1].mustRunAfter(dependencies[i])
-    }
-    return dependencies
+repositories { mavenCentral() }
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
+    compileOnly 'com.google.code.findbugs:jsr305:3.0.2'
 }
-
+fabricApi { configureTests {
+    createSourceSet = true
+    modId = 'bedspreads-test'
+    enableGameTests = true
+    enableClientGameTests = true
+    eula = true
+} }
+processResources {
+    def props = project.properties.findAll { k, v -> v instanceof String }
+    inputs.properties(props)
+    filesMatching(['fabric.mod.json', '*.mixins.json', 'pack.mcmeta']) { expand props }
+}
+tasks.withType(JavaCompile).configureEach { options.release = 25 }
+java { withSourcesJar(); sourceCompatibility = JavaVersion.VERSION_25; targetCompatibility = JavaVersion.VERSION_25 }
+jar { from('LICENSE', 'COPYING', 'COPYING.LESSER') }
+tasks.register('publishCurseForge', TaskPublishCurseForge) {
+    dependsOn jar, sourcesJar
+    apiToken = System.getenv('CURSEFORGE_KEY') ?: ''
+    def mainFile = upload(cf_id, tasks.jar.archiveFile.get().asFile)
+    ext.uploadedFile = mainFile
+    mainFile.changelogType = 'markdown'
+    mainFile.changelog = file('CHANGELOG_LATEST.md')
+    mainFile.releaseType = release_type
+    mainFile.addGameVersion('26.4', 'Fabric', 'Java 25')
+    mainFile.addRequirement('fabric-api')
+    mainFile.withAdditionalFile(tasks.sourcesJar)
+}
+modrinth {
+    token = System.getenv('MODRINTH_KEY') ?: ''
+    projectId = modrinth_id
+    versionName = "bedspreads-fabric-${version}"
+    versionType = release_type
+    changelog = file('CHANGELOG_LATEST.md').text
+    uploadFile = tasks.jar
+    additionalFiles = [tasks.sourcesJar]
+    gameVersions = ['26.4']
+    loaders = ['fabric']
+    dependencies { required.project 'fabric-api' }
+}
 tasks.register('publishFabric') {
-    dependsOn ordered(':fabric:modrinth', ':fabric:publishCurseForge')
-
+    dependsOn tasks.modrinth, tasks.publishCurseForge
     doLast {
-        publishDiscord()
-    }
-}
-
-tasks.register('publishForge') {
-    dependsOn ordered(':forge:modrinth', ':forge:publishCurseForge')
-
-    doLast {
-        publishDiscord()
-    }
-}
-
-tasks.register('publishNeoForge') {
-    dependsOn ordered(':neoforge:modrinth', ':neoforge:publishCurseForge')
-
-    doLast {
-        publishDiscord()
-    }
-}
-
-tasks.register('publishFabricForge') {
-    dependsOn ordered(':forge:modrinth', 'forge:publishCurseForge', ':fabric:modrinth', ':fabric:publishCurseForge')
-
-    doLast {
-        publishDiscord()
-    }
-}
-
-tasks.register('publishFabricNeoForge') {
-    dependsOn ordered(':fabric:modrinth', ':fabric:publishCurseForge', ':neoforge:modrinth', ':neoforge:publishCurseForge')
-
-    doLast {
-        publishDiscord()
-    }
-}
-
-tasks.register('publishForgeNeoForge') {
-    dependsOn ordered(':forge:modrinth', ':forge:publishCurseForge', ':neoforge:modrinth', ':neoforge:publishCurseForge')
-
-    doLast {
-        publishDiscord()
-    }
-}
-
-tasks.register('publishFabricForgeNeoForge') {
-    dependsOn ordered(':forge:modrinth', ':forge:publishCurseForge', ':fabric:modrinth', ':fabric:publishCurseForge', ':neoforge:modrinth', ':neoforge:publishCurseForge')
-
-    doLast {
-        publishDiscord()
+        def webhook = System.getenv('DISCORD_WEBHOOK')
+        if (!webhook) return
+        def cf = tasks.publishCurseForge.uploadedFile
+        def links = []
+        if (cf != null) links.add("[CurseForge](${cf_page}/files/${cf.curseFileId})")
+        if (tasks.modrinth.newVersion != null) links.add("[Modrinth](${modrinth_page}/version/${tasks.modrinth.newVersion.id})")
+        def payload = groovy.json.JsonOutput.toJson([embeds: [[title: "${mod_name} ${version}",
+                        description: links.join('\n'), fields: [[name: 'Minecraft Versions', value: release_versions],
+                        [name: 'Changelog', value: "[Changes](${changelog_link})"]]]]])
+        def connection = URI.create(webhook).toURL().openConnection()
+        connection.requestMethod = 'POST'
+        connection.setRequestProperty('Content-Type', 'application/json; charset=UTF-8')
+        connection.doOutput = true
+        connection.outputStream.withCloseable { it.write(payload.getBytes('UTF-8')) }
+        connection.inputStream.close()
+        connection.disconnect()
     }
 }

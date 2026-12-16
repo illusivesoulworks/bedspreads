@@ -1,171 +1,112 @@
 package com.illusivesoulworks.bedspreads.client;
 
-import com.illusivesoulworks.bedspreads.BedspreadsConstants;
-import com.illusivesoulworks.bedspreads.common.BedspreadsData;
-import com.illusivesoulworks.bedspreads.common.DecoratedBedBlockEntity;
+import com.illusivesoulworks.bedspreads.common.*;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import java.util.List;
-import javax.annotation.Nonnull;
 import net.minecraft.client.model.Model;
-import net.minecraft.client.model.geom.EntityModelSet;
-import net.minecraft.client.model.geom.ModelLayers;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.model.geom.builders.*;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.Sheets;
-import net.minecraft.client.renderer.blockentity.BannerRenderer;
-import net.minecraft.client.renderer.blockentity.BedRenderer;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
-import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.minecraft.client.renderer.blockentity.BrightnessCombiner;
-import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.client.resources.model.Material;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.blockentity.*;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.resources.model.sprite.*;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.BannerItem;
-import net.minecraft.world.item.DyeColor;
-import net.minecraft.world.level.Level;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Unit;
 import net.minecraft.world.level.block.BedBlock;
-import net.minecraft.world.level.block.ChestBlock;
-import net.minecraft.world.level.block.DoubleBlockCombiner;
-import net.minecraft.world.level.block.entity.BannerPattern;
 import net.minecraft.world.level.block.entity.BannerPatternLayers;
-import net.minecraft.world.level.block.entity.BedBlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.phys.Vec3;
 
-public class DecoratedBedRenderer implements BlockEntityRenderer<DecoratedBedBlockEntity> {
+public class DecoratedBedRenderer implements BlockEntityRenderer<DecoratedBedBlockEntity, DecoratedBedRenderer.State> {
+  private final Model.Simple head = model(false);
+  private final Model.Simple foot = model(true);
+  private final SpriteGetter sprites;
 
-  private final Model headModel;
-  private final Model footModel;
+  public DecoratedBedRenderer(BlockEntityRendererProvider.Context context) { this(context.sprites()); }
+  public DecoratedBedRenderer(SpriteGetter sprites) { this.sprites = sprites; }
 
-  public DecoratedBedRenderer(BlockEntityRendererProvider.Context context) {
-    this(context.getModelSet());
+  // Preserve the original 64 by 64 bed UV layout used by the bundled banner textures.
+  private static Model.Simple model(boolean feet) {
+    MeshDefinition mesh = new MeshDefinition();
+    var root = mesh.getRoot();
+    root.addOrReplaceChild("main", CubeListBuilder.create().texOffs(0, feet ? 22 : 0)
+        .addBox(0, 0, 0, 16, 16, 6), net.minecraft.client.model.geom.PartPose.ZERO);
+    float quarterTurn = (float) Math.PI / 2;
+    root.addOrReplaceChild("left_leg", CubeListBuilder.create().texOffs(50, feet ? 0 : 6)
+        .addBox(0, 6, feet ? -16 : 0, 3, 3, 3),
+        net.minecraft.client.model.geom.PartPose.rotation(quarterTurn, 0, feet ? 0 : quarterTurn));
+    root.addOrReplaceChild("right_leg", CubeListBuilder.create().texOffs(50, feet ? 12 : 18)
+        .addBox(-16, 6, feet ? -16 : 0, 3, 3, 3),
+        net.minecraft.client.model.geom.PartPose.rotation(quarterTurn, 0, feet ? quarterTurn * 3 : quarterTurn * 2));
+    return new Model.Simple(LayerDefinition.create(mesh, 64, 64).bakeRoot(), RenderTypes::entitySolid);
   }
 
-  public DecoratedBedRenderer(EntityModelSet modelSet) {
-    this.headModel =
-        new Model.Simple(modelSet.bakeLayer(ModelLayers.BED_HEAD), RenderType::entitySolid);
-    this.footModel =
-        new Model.Simple(modelSet.bakeLayer(ModelLayers.BED_FOOT), RenderType::entitySolid);
+  public static class State extends BlockEntityRenderState {
+    BannerPatternLayers patterns = BannerPatternLayers.EMPTY;
+    int color;
+    Direction direction;
+    boolean feet;
   }
-
-  public void render(
-      DecoratedBedBlockEntity blockEntity, float tickDelta, @Nonnull PoseStack poseStack,
-      @Nonnull MultiBufferSource bufferSource, int light, int overlay, @Nonnull Vec3 vec3
-  ) {
-    Level level = blockEntity.getLevel();
-
-    if (level != null) {
-      Material material = new Material(Sheets.BANNER_SHEET, ResourceLocation.fromNamespaceAndPath(
-          BedspreadsConstants.MOD_ID, "entity/bed_base"));
-      BlockState blockstate = blockEntity.getBlockState();
-      DoubleBlockCombiner.NeighborCombineResult<? extends BedBlockEntity> neighborcombineresult =
-          DoubleBlockCombiner.combineWithNeigbour(
-              BlockEntityType.BED,
-              BedBlock::getBlockType,
-              BedBlock::getConnectedDirection,
-              ChestBlock.FACING,
-              blockstate,
-              level,
-              blockEntity.getBlockPos(),
-              (levelAccessor, blockPos) -> false
-          );
-      int i = neighborcombineresult.apply(new BrightnessCombiner<>()).get(light);
-      this.renderPiece(
-          material,
-          blockEntity.getBannerColor().getTextureDiffuseColor(),
-          blockEntity.getPatternList(),
-          poseStack,
-          bufferSource,
-          blockstate.getValue(BedBlock.PART) == BedPart.HEAD ? this.headModel : this.footModel,
-          blockstate.getValue(BedBlock.FACING),
-          i,
-          overlay,
-          false
-      );
-    }
+  @Override public State createRenderState() { return new State(); }
+  @Override public void extractRenderState(DecoratedBedBlockEntity entity, State state, float delta,
+      Vec3 camera, ModelFeatureRenderer.CrumblingOverlay breaking) {
+    BlockEntityRenderer.super.extractRenderState(entity, state, delta, camera, breaking);
+    state.patterns = entity.getPatternList();
+    state.color = color(entity.getBannerColor());
+    state.direction = entity.getBlockState().getValue(BedBlock.FACING);
+    state.feet = entity.getBlockState().getValue(BedBlock.PART) == BedPart.FOOT;
   }
-
-  public void renderInHand(BedspreadsData data, PoseStack poseStack, MultiBufferSource bufferSource,
-                           int packedLight, int packedOverlay) {
-    Material material = new Material(Sheets.BANNER_SHEET, ResourceLocation.fromNamespaceAndPath(
-        BedspreadsConstants.MOD_ID, "entity/bed_base"));
-    BannerPatternLayers patterns =
-        data.banner().getOrDefault(DataComponents.BANNER_PATTERNS, BannerPatternLayers.EMPTY);
-    int color = DyeColor.WHITE.getTextureDiffuseColor();
-
-    if (data.banner().getItem() instanceof BannerItem bannerItem) {
-      color = bannerItem.getColor().getTextureDiffuseColor();
-    }
-    this.renderPiece(material, color, patterns, poseStack, bufferSource, this.headModel,
-                     Direction.SOUTH, packedLight, packedOverlay, false);
-    this.renderPiece(material, color, patterns, poseStack, bufferSource, this.footModel,
-                     Direction.SOUTH, packedLight, packedOverlay, true);
+  @Override public void submit(State state, PoseStack poses, SubmitNodeCollector collector, CameraRenderState camera) {
+    piece(poses, collector, state.feet ? foot : head, state.direction, state.color,
+        state.patterns, state.lightCoords, OverlayTexture.NO_OVERLAY, 0, state.breakProgress);
   }
-
-  private void renderPiece(
-      Material material,
-      int color,
-      BannerPatternLayers patterns,
-      PoseStack poseStack,
-      MultiBufferSource bufferSource,
-      Model model,
-      Direction direction,
-      int packedLight,
-      int packedOverlay,
-      boolean isFeet
-  ) {
-    poseStack.pushPose();
-    poseStack.translate(0.0F, 0.5625F, isFeet ? -1.0F : 0.0F);
-    poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
-    poseStack.translate(0.5F, 0.5F, 0.5F);
-    poseStack.mulPose(Axis.ZP.rotationDegrees(180.0F + direction.toYRot()));
-    poseStack.translate(-0.5F, -0.5F, -0.5F);
-
-    if (patterns != null) {
-      renderPatterns(poseStack, bufferSource, packedLight, packedOverlay, model, color, patterns);
-    }
-    VertexConsumer vertexconsumer = material.buffer(bufferSource, RenderType::entitySolid);
-    model.renderToBuffer(poseStack, vertexconsumer, packedLight, packedOverlay);
-    poseStack.popPose();
+  public void renderInHand(BedspreadsData data, PoseStack poses, SubmitNodeCollector collector, int light, int overlay, int outline) {
+    if (data == null) data = BedspreadsData.EMPTY;
+    var patterns = data.banner().getOrDefault(DataComponents.BANNER_PATTERNS, BannerPatternLayers.EMPTY);
+    int color = color(DecoratedBedItem.getBannerColor(data.banner()));
+    piece(poses, collector, head, Direction.SOUTH, color, patterns, light, overlay, outline, null);
+    poses.pushPose();
+    poses.translate(0, 0, -1);
+    piece(poses, collector, foot, Direction.SOUTH, color, patterns, light, overlay, outline, null);
+    poses.popPose();
   }
-
-  private void renderPatterns(PoseStack poseStack, MultiBufferSource buffer, int light,
-                              int overlay, Model modelRenderer, int color,
-                              BannerPatternLayers patterns) {
-    Material baseMaterial = new Material(Sheets.BANNER_SHEET, ResourceLocation.fromNamespaceAndPath(
-        BedspreadsConstants.MOD_ID, "entity/banner/minecraft/base"));
-    modelRenderer.renderToBuffer(poseStack,
-                                 baseMaterial.buffer(buffer, RenderType::entityNoOutline), light,
-                                 overlay, color);
-    List<BannerPatternLayers.Layer> layers = patterns.layers();
-
-    for (int i = 0; i < 16 && i < layers.size(); ++i) {
-      BannerPatternLayers.Layer layer = layers.get(i);
-      Holder<BannerPattern> pattern = layer.pattern();
-      int patternColor = layer.color().getTextureDiffuseColor();
-      String path = "entity/" + pattern.unwrapKey().map(key -> {
-        ResourceLocation loc = key.location();
-        return loc.getNamespace() + "/" + loc.getPath();
+  private static int color(net.minecraft.world.item.DyeColor color) { return net.minecraft.client.renderer.blockentity.BannerRenderer.DYED_PATTERN_COLOR.pick(color); }
+  private void layer(PoseStack poses, SubmitNodeCollector collector, Model.Simple model,
+      String texture, int color, int order, int light, int overlay, int outline) {
+    SpriteId sprite = new SpriteId(Sheets.BANNER_SHEET, Identifier.fromNamespaceAndPath("bedspreads", texture));
+    if (sprites.get(sprite).contents().name().equals(net.minecraft.client.renderer.texture.MissingTextureAtlasSprite.getLocation())) return;
+    collector.order(order).submitModel(model, Unit.INSTANCE, poses,
+        sprite.renderType(RenderTypes::bannerPattern), light, overlay, color, sprites.get(sprite), outline);
+  }
+  private void piece(PoseStack poses, SubmitNodeCollector collector, Model.Simple model, Direction direction,
+      int color, BannerPatternLayers patterns, int light, int overlay, int outline, ModelFeatureRenderer.CrumblingOverlay breaking) {
+    poses.pushPose();
+    poses.translate(0, 0.5625F, 0);
+    poses.rotate(Axis.XP.rotationDegrees(90));
+    poses.translate(0.5F, 0.5F, 0.5F);
+    poses.rotate(Axis.ZP.rotationDegrees(180 + direction.toYRot()));
+    poses.translate(-0.5F, -0.5F, -0.5F);
+    layer(poses, collector, model, "entity/banner/minecraft/base", color, 0, light, overlay, outline);
+    if (patterns != null) for (int i = 0; i < Math.min(16, patterns.layers().size()); i++) {
+      var pattern = patterns.layers().get(i);
+      String path = pattern.pattern().unwrapKey().map(key -> {
+        Identifier id = key.identifier();
+        return id.getNamespace() + "/" + id.getPath();
       }).orElse("minecraft/base");
-      Material patternMaterial = new Material(Sheets.BANNER_SHEET,
-                                              ResourceLocation.fromNamespaceAndPath(
-                                                  BedspreadsConstants.MOD_ID, path));
-      TextureAtlasSprite sprite = patternMaterial.sprite();
-      ResourceLocation resourceLocation = sprite.contents().name();
-
-      if (resourceLocation != MissingTextureAtlasSprite.getLocation()) {
-        modelRenderer.renderToBuffer(poseStack,
-                                     patternMaterial.buffer(buffer, RenderType::entityNoOutline),
-                                     light, overlay, patternColor);
-      }
+      layer(poses, collector, model, "entity/" + path,
+          color(pattern.color()), i + 1, light, overlay, outline);
     }
+    layer(poses, collector, model, "entity/bed_base", -1, 17, light, overlay, outline);
+    if (breaking != null) {
+      collector.order(18).submitCrumblingOverlay(model, Unit.INSTANCE, poses,
+          RenderTypes.entitySolid(Sheets.BANNER_SHEET), light, overlay, -1, breaking);
+    }
+    poses.popPose();
   }
 }
